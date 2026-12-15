@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="bg">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Развитие на папрат като фрактал</title>
+  <title>Fern growth · Nikola Topalov</title>
   <style>
     :root {
       --bg-1: #06110b;
@@ -162,40 +162,40 @@
 <body>
   <main class="app">
     <header>
-      <h1>Разлистване на папрат</h1>
-      <p class="subtitle">От навито „охлювче“ до цял лист: главната ос се разгъва нагоре, а страничните листчета се отварят последователно, както младата папрат излиза от спирална пъпка.</p>
+      <h1>Unfurling fern</h1>
+      <p class="subtitle">Watch the stem uncoil and the leaflets open one by one. Drag Growth to stop at any stage.</p>
     </header>
 
     <section class="controls" aria-label="Fractal controls">
       <div class="control-group">
-        <label for="growth">Растеж <span id="growthVal">0%</span></label>
+        <label for="growth">Growth <span id="growthVal">0%</span></label>
         <input type="range" id="growth" min="0" max="100" value="0" />
       </div>
 
       <div class="control-group">
-        <label for="leaflets">Листчета <span id="leafletsVal">22</span></label>
+        <label for="leaflets">Leaflets <span id="leafletsVal">22</span></label>
         <input type="range" id="leaflets" min="8" max="34" value="22" />
       </div>
 
       <div class="control-group">
-        <label for="curl">Начална спирала <span id="curlVal">4.2</span></label>
+        <label for="curl">Initial curl <span id="curlVal">4.2</span></label>
         <input type="range" id="curl" min="22" max="62" value="42" />
       </div>
 
       <div class="control-group">
-        <label>Движение <span id="stateVal">включено</span></label>
+        <label>Playback <span id="stateVal">Playing</span></label>
         <div class="button-row">
-          <button id="playBtn" type="button">Пауза</button>
-          <button id="resetBtn" type="button">Наново</button>
+          <button id="playBtn" type="button">Pause</button>
+          <button id="resetBtn" type="button">Restart</button>
         </div>
       </div>
     </section>
 
     <section class="stage">
-      <canvas id="fractalCanvas"></canvas>
+      <canvas id="fractalCanvas" aria-label="Animated fern with a coiled stem and branching leaflets"></canvas>
     </section>
 
-    <p class="hint">В началото всичко е свито в кълбо. После централната жилка се разгъва, а малките листчета се отварят като зелени ветрила ✦</p>
+    <p class="hint">Try changing Initial curl at 20% growth. At 100%, the stem is fully extended.</p>
   </main>
 
   <script>
@@ -215,9 +215,9 @@
     const resetBtn = document.getElementById('resetBtn');
 
     let renderQueued = false;
-    let playing = true;
-    let autoGrowth = 0;
-    let lastTime = performance.now();
+    let playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let growth = playing ? 0 : 1;
+    let lastTime = null;
 
     function clamp(value, min, max) {
       return Math.max(min, Math.min(max, value));
@@ -354,19 +354,19 @@
     }
 
     function drawFern(width, height, now) {
-      const manualGrowth = Number(growthSlider.value) / 100;
-      const growth = Math.max(manualGrowth, autoGrowth);
       const easedGrowth = smoothstep(growth);
       const leafletCount = Number(leafletsSlider.value);
       const maxCurl = Number(curlSlider.value) / 10;
 
-      growthVal.textContent = `${Math.round(easedGrowth * 100)}%`;
+      growthSlider.value = Math.round(growth * 100);
+      growthVal.textContent = `${growthSlider.value}%`;
       leafletsVal.textContent = leafletCount;
       curlVal.textContent = maxCurl.toFixed(1);
-      stateVal.textContent = playing ? 'включено' : 'пауза';
+      stateVal.textContent = playing ? 'Playing' : growth === 1 ? 'Complete' : 'Paused';
+      playBtn.textContent = playing ? 'Pause' : growth === 1 ? 'Replay' : 'Play';
 
       ctx.save();
-      ctx.translate(width * 0.5, height * 0.88);
+      ctx.translate(width * 0.5, height * 0.84);
       ctx.rotate(Math.sin(now * 0.85) * 0.018 * easedGrowth);
 
       drawStemPath(easedGrowth, width, height, maxCurl);
@@ -432,9 +432,16 @@
     function requestRender() {
       if (renderQueued) return;
       renderQueued = true;
-      requestAnimationFrame(() => {
+      requestAnimationFrame(now => {
         renderQueued = false;
-        render(performance.now());
+        if (playing) {
+          const delta = lastTime === null ? 0 : Math.min(50, now - lastTime);
+          growth = Math.min(1, growth + delta * 0.00007);
+          lastTime = now;
+          if (growth === 1) playing = false;
+        }
+        render(now);
+        if (playing) requestRender();
       });
     }
 
@@ -448,41 +455,29 @@
       drawFern(width, height, now / 1000);
     }
 
-    function animate(now) {
-      const delta = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
+    growthSlider.addEventListener('input', () => {
+      playing = false;
+      growth = Number(growthSlider.value) / 100;
+      requestRender();
+    });
+    leafletsSlider.addEventListener('input', requestRender);
+    curlSlider.addEventListener('input', requestRender);
 
-      if (playing) {
-        autoGrowth += delta * 0.07;
-        if (autoGrowth > 1) autoGrowth = 1;
-        requestRender();
-      }
-
-      requestAnimationFrame(animate);
+    function setPlaying(next) {
+      playing = next;
+      lastTime = null;
+      if (playing && growth === 1) growth = 0;
+      requestRender();
     }
 
-    [growthSlider, leafletsSlider, curlSlider].forEach(input => {
-      input.addEventListener('input', requestRender);
-    });
-
-    playBtn.addEventListener('click', () => {
-      playing = !playing;
-      playBtn.textContent = playing ? 'Пауза' : 'Старт';
-      requestRender();
-    });
-
+    playBtn.addEventListener('click', () => setPlaying(!playing));
     resetBtn.addEventListener('click', () => {
-      autoGrowth = 0;
-      growthSlider.value = 0;
-      playing = true;
-      playBtn.textContent = 'Пауза';
-      requestRender();
+      growth = 0;
+      setPlaying(true);
     });
 
     window.addEventListener('resize', resizeCanvas);
-
     resizeCanvas();
-    requestAnimationFrame(animate);
   </script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="bg">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Питагорово дърво</title>
+  <title>Pythagoras tree · Nikola Topalov</title>
   <style>
     :root {
       --bg-1: #070816;
@@ -134,30 +134,30 @@
 <body>
   <main class="app">
     <header>
-      <h1>Питагорово дърво</h1>
-      <p class="subtitle">Интерактивна визуализация на Питагорово дърво – фрактална структура, базирана на Питагоровата теорема, с динамично управление на параметрите.</p>
+      <h1>Pythagoras tree</h1>
+      <p class="subtitle">Each square grows two smaller squares. Together they have the same area as their parent.</p>
     </header>
 
     <section class="controls" aria-label="Fractal controls">
       <div class="control-group">
-        <label for="depth">Дълбочина <span id="depthVal">9</span></label>
+        <label for="depth">Depth <span id="depthVal">9</span></label>
         <input type="range" id="depth" min="1" max="11" value="9" />
       </div>
       <div class="control-group">
-        <label for="angle">Ъгъл <span id="angleVal">45°</span></label>
+        <label for="angle">Angle <span id="angleVal">45°</span></label>
         <input type="range" id="angle" min="15" max="75" value="45" />
       </div>
       <div class="control-group">
-        <label for="spread">Мащаб <span id="spreadVal">86</span></label>
-        <input type="range" id="spread" min="55" max="115" value="86" />
+        <label for="spread">Scale <span id="spreadVal">86%</span></label>
+        <input type="range" id="spread" min="55" max="100" value="86" />
       </div>
     </section>
 
     <section class="stage">
-      <canvas id="fractalCanvas"></canvas>
+      <canvas id="fractalCanvas" aria-label="Pythagoras tree of recursively branching squares"></canvas>
     </section>
 
-    <p class="hint">Дървото реагира на всяко движение – променяш параметрите, и то расте наново ✦</p>
+    <p class="hint">Set the depth to 2. At 45°, the two branches have equal area. Change the angle to see how they share it.</p>
   </main>
 
   <script>
@@ -238,34 +238,72 @@
       ctx.fillRect(0, 0, width, height);
     }
 
-    function drawTree(size, depth, maxDepth, angleRad) {
-      if (depth <= 0 || size < 0.7) return;
+    // A unit trunk lets us measure even an asymmetric canopy before drawing.
+    function makeTree(depth, angle) {
+      const squares = [];
+      const bounds = { left: 0, right: 1, top: -1, bottom: 0 };
 
-      ctx.fillStyle = colors[Math.max(0, Math.min(colors.length - 1, maxDepth - depth))];
-      ctx.fillRect(0, -size, size, size);
+      function branch(x, y, size, rotation, level) {
+        const dx = size * Math.cos(rotation);
+        const dy = size * Math.sin(rotation);
+        const topX = x + dy;
+        const topY = y - dx;
+        const hasLeaves = depth - level < 4;
+        const cx = x + (dx + dy) / 2;
+        const cy = y + (dy - dx) / 2;
+        const radius = (Math.abs(dx) + Math.abs(dy)) / 2 + (hasLeaves ? 0.25 * size : 0);
+        bounds.left = Math.min(bounds.left, cx - radius);
+        bounds.right = Math.max(bounds.right, cx + radius);
+        bounds.top = Math.min(bounds.top, cy - radius);
+        bounds.bottom = Math.max(bounds.bottom, cy + radius);
+        squares.push({ x, y, size, rotation, level, hasLeaves });
 
-      if (depth < 4) {
-        ctx.fillStyle = 'rgba(217, 249, 157, 0.24)';
-        ctx.beginPath();
-        ctx.ellipse(size * 0.5, -size * 1.04, size * 0.24, size * 0.1, Math.PI / 5, 0, Math.PI * 2);
-        ctx.fill();
+        if (level + 1 >= depth) return;
+        const leftSize = size * Math.cos(angle);
+        const leftRotation = rotation - angle;
+        branch(topX, topY, leftSize, leftRotation, level + 1);
+        // Both children meet at the right angle of the triangle above the parent.
+        const jointX = topX + leftSize * Math.cos(leftRotation);
+        const jointY = topY + leftSize * Math.sin(leftRotation);
+        branch(jointX, jointY, size * Math.sin(angle), leftRotation + Math.PI / 2, level + 1);
       }
 
-      const leftSize = size * Math.cos(angleRad);
-      const rightSize = size * Math.sin(angleRad);
+      branch(0, 0, 1, 0, 0);
+      return { bounds, squares };
+    }
 
+    function drawTree(width, height, depth, angle, scale) {
+      const { bounds, squares } = makeTree(depth, angle);
+      const unit = scale * Math.min(
+        (width - 32) / (bounds.right - bounds.left),
+        (height - 50) / (bounds.bottom - bounds.top)
+      );
+      const trunkX = width / 2 - unit * (bounds.right + bounds.left) / 2;
+      const trunkY = height - 34 - unit * bounds.bottom;
       ctx.save();
-      ctx.translate(0, -size);
-      ctx.rotate(-angleRad);
-      drawTree(leftSize, depth - 1, maxDepth, angleRad);
+      ctx.translate(trunkX, trunkY);
+      ctx.scale(unit, unit);
+      for (const { x, y, size, rotation, level, hasLeaves } of squares) {
+        if (unit * size < 0.7) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ctx.fillStyle = colors[level];
+        ctx.fillRect(0, -size, size, size);
+        if (hasLeaves) {
+          ctx.fillStyle = 'rgba(217, 249, 157, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(size * 0.5, -size * 1.04, size * 0.24, size * 0.1, Math.PI / 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       ctx.restore();
 
-      ctx.save();
-      ctx.translate(size, -size);
-      ctx.rotate((Math.PI / 2) - angleRad);
-      ctx.translate(-rightSize, 0);
-      drawTree(rightSize, depth - 1, maxDepth, angleRad);
-      ctx.restore();
+      ctx.fillStyle = 'rgba(124, 231, 172, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(trunkX + unit / 2, height - 18, Math.min(unit * 1.2, width / 3), 13, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     function render() {
@@ -280,20 +318,12 @@
 
       depthVal.textContent = depth;
       angleVal.textContent = `${angle}°`;
-      spreadVal.textContent = spread;
+      spreadVal.textContent = spread + '%';
 
       ctx.clearRect(0, 0, width, height);
       drawBackground(width, height);
 
-      ctx.save();
-      ctx.translate(width / 2 - spread / 2, height - 34);
-      drawTree(spread, depth, depth, angleRad);
-      ctx.restore();
-
-      ctx.fillStyle = 'rgba(124, 231, 172, 0.14)';
-      ctx.beginPath();
-      ctx.ellipse(width / 2, height - 18, spread * 1.2, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (width > 32 && height > 50) drawTree(width, height, depth, angleRad, spread / 100);
     }
 
     [depthSlider, angleSlider, spreadSlider].forEach(input => {
