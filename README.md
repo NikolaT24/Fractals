@@ -1,19 +1,35 @@
 # Fractals on Canvas
 
-Download the HTML files and open them in a browser. Each page contains its own CSS and JavaScript and runs offline.
+Two interactive studies of recursion in JavaScript. The Pythagoras tree shows how a square’s area splits between branches. The fern animates smaller copies of a leaflet as the stem uncoils.
+
+Download either HTML file and open it in a browser. Each page includes its own JavaScript and CSS and runs offline.
 
 ## [Pythagoras tree](Pythagoras-tree.html)
 
-Set **Depth** to 2 and **Angle** to 45°. Each child square covers half the area of its parent. At a different angle θ, their side lengths are s cos θ and s sin θ, so their areas still sum to s².
+Set **Depth** to 2, then vary **Angle**. The first pair of squares changes size while their combined area stays constant.
 
-At depth d the tree contains 2ᵈ − 1 squares. The drawing fits the full canopy to the canvas before applying the **Scale** percentage. It skips squares smaller than 0.7 pixels.
+| Angle | Left child’s share of the parent area | Right child’s share |
+| --- | ---: | ---: |
+| 30° | 75% | 25% |
+| 45° | 50% | 50% |
+| 60° | 25% | 75% |
+
+For a parent of side $s$, the children have sides $s\cos\theta$ and $s\sin\theta$. Their squared lengths sum to $s^2$, so every complete level has the same total area when each square is counted separately.
+
+At depth $d$, `makeTree` generates $2^d - 1$ squares. The renderer measures the canopy before applying **Scale** and skips squares with sides shorter than 0.7 pixels.
 
 ## [Unfurling fern](Fern-Development.html)
 
-Drag **Growth** to pause at a particular stage. At 20%, adjust **Initial curl** to see how the stem coils. Press **Play** to watch the leaflets open or **Restart** to start over with the same settings.
+Drag **Growth** to 20% to pause. Change **Initial curl**, then select **Play** to watch the leaflets open from the base toward the tip. **Restart** keeps your settings. With reduced motion enabled, the fern opens at full growth and **Replay** starts the animation.
 
-The stem blends a spiral into a curved line. Each leaflet sprouts two smaller copies of itself. Browsers set to reduce motion start with the fully open fern.
+The stem gradually changes from a spiral to a gently curved line. Each leaflet follows the local tangent and branches into two smaller copies, up to three levels deep. **Leaflets** controls how many attach directly to the stem.
 
 ## Tests
 
-Run `node --test fractals.test.mjs` from the repository root with Node.js 20 or later. The tests execute both pages’ scripts with a simulated canvas and clock. They check the tree’s area and bounds across 25 depth and angle combinations, then exercise fern playback and reduced motion.
+Run with Node.js 20 or later from the repository root. No packages are required.
+
+```sh
+node --test fractals.test.mjs
+```
+
+[The tests](fractals.test.mjs) run both page scripts with a simulated canvas and clock. They check square counts, area and bounds across 25 depth and angle combinations, then exercise the fern’s pause, resume, restart and reduced-motion behavior.
