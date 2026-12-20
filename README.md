@@ -14,9 +14,13 @@ Set **Depth** to 2, then vary **Angle**. The first pair of squares changes size 
 | 45° | 50% | 50% |
 | 60° | 25% | 75% |
 
-For a parent of side $s$, the children have sides $s\cos\theta$ and $s\sin\theta$. Their squared lengths sum to $s^2$, so every complete level has the same total area when each square is counted separately.
+If the parent square has side length **s** and the branch angle is **θ**, the two children have side lengths **s cos θ** and **s sin θ**. Their areas add up to the parent’s area.
 
-At depth $d$, `makeTree` generates $2^d - 1$ squares. The renderer measures the canopy before applying **Scale** and skips squares with sides shorter than 0.7 pixels.
+> **(s cos θ)² + (s sin θ)² = s²**
+
+Every complete level therefore has the same total area when each square is counted separately.
+
+At depth **d**, `makeTree` generates **2ᵈ − 1** squares. The renderer measures the canopy before applying **Scale** and skips squares with sides shorter than 0.7 pixels.
 
 ## [Unfurling fern](Fern-Development.html)
 
