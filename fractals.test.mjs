@@ -21,11 +21,19 @@ function load(page, reducedMotion = false) {
   }
   controls.fractalCanvas.getContext = () => ctx;
   controls.fractalCanvas.getBoundingClientRect = () => ({ width: 280, height: 540 });
+  const motion = {
+    matches: reducedMotion,
+    addEventListener(type, handler) { this[type] = handler; },
+    set(matches) {
+      this.matches = matches;
+      this.change?.({ matches });
+    },
+  };
   const frames = [];
   let now = 0;
   const env = {
     document: { getElementById: id => controls[id] },
-    window: { addEventListener() {}, matchMedia: () => ({ matches: reducedMotion }) },
+    window: { addEventListener() {}, matchMedia: () => motion },
     performance: { now: () => now },
     requestAnimationFrame: callback => frames.push(callback),
   };
@@ -36,7 +44,7 @@ function load(page, reducedMotion = false) {
     frames.shift()(now);
   }
   tick();
-  return { controls, frames, tick, makeTree: env.makeTree };
+  return { controls, frames, tick, motion, makeTree: env.makeTree };
 }
 
 test("each level preserves the trunk area and the canopy fits its bounds", () => {
@@ -83,5 +91,25 @@ test("reduced motion starts at full growth and replay is opt-in", () => {
   controls.playBtn.click();
   tick();
   assert.equal(controls.growthVal.textContent, "0%");
+  assert.equal(frames.length, 1);
+});
+
+test("enabling reduced motion pauses a running fern until the viewer resumes", () => {
+  const { controls, frames, tick, motion } = load("Fern-Development.html");
+  for (let i = 0; i < 20; i++) tick();
+  const stage = controls.growthVal.textContent;
+  motion.set(true);
+  tick();
+  assert.equal(controls.growthVal.textContent, stage);
+  assert.equal(controls.stateVal.textContent, "Paused");
+  assert.equal(controls.playBtn.textContent, "Play");
+  assert.equal(frames.length, 0);
+
+  motion.set(false);
+  assert.equal(frames.length, 0);
+  controls.playBtn.click();
+  tick();
+  assert.equal(controls.growthVal.textContent, stage);
+  assert.equal(controls.stateVal.textContent, "Playing");
   assert.equal(frames.length, 1);
 });

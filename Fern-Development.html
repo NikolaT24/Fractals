@@ -215,7 +215,8 @@
     const resetBtn = document.getElementById('resetBtn');
 
     let renderQueued = false;
-    let playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let playing = !reducedMotion.matches;
     let growth = playing ? 0 : 1;
     let lastTime = null;
 
@@ -469,6 +470,10 @@
       if (playing && growth === 1) growth = 0;
       requestRender();
     }
+
+    reducedMotion.addEventListener?.('change', event => {
+      if (event.matches && playing) setPlaying(false);
+    });
 
     playBtn.addEventListener('click', () => setPlaying(!playing));
     resetBtn.addEventListener('click', () => {
